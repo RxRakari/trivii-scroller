@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Scroller Game</title>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        #uiOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            pointer-events: auto;
+            display: none;
+        }
+        .optionButton {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            background: #444;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .optionButton:hover {
+            background: #666;
+        }
+        #scoreDisplay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 24px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+        }
+        #timerDisplay {
+            position: absolute;
+            top: 20px;
+            right: 70px;
+            color: white;
+            font-size: 24px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        #timerDisplay.urgent {
+            color: #ff5555;
+            transform: scale(1.2);
+            background: rgba(255, 0, 0, 0.3);
+        }
+        #speedDisplay {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 24px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+        }
+        #titleScreen {
+            display: block;
+        }
+        #startButton {
+            padding: 15px 30px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 18px;
+            margin-top: 20px;
+        }
+        #instructions {
+            margin: 20px 0;
+            text-align: left;
+            font-size: 14px;
+        }
+        #muteButton {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        /* Circular timer styles */
+        .timer-container {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 20px;
+        }
+        .timer-svg {
+            transform: rotate(-90deg);
+            width: 100%;
+            height: 100%;
+        }
+        .timer-bg {
+            fill: none;
+            stroke: #333;
+            stroke-width: 8;
+        }
+        .timer-progress {
+            fill: none;
+            stroke: #4CAF50;
+            stroke-width: 8;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.1s linear;
+        }
+        .timer-progress.urgent {
+            stroke: #ff5555;
+        }
+        .timer-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="uiOverlay">
+            <div id="scoreDisplay">Score: 0</div>
+            <div id="speedDisplay">Speed: 1.0x</div>
+            <div id="timerDisplay">10.0</div>
+            <button id="muteButton">🔊</button>
+            
+            <div id="titleScreen" class="panel">
+                <h1>3D Trivia Runner</h1>
+                <div id="instructions">
+                    <p>🏃 Move left/right to avoid obstacles</p>
+                    <p>❓ Answer trivia questions when you hit an obstacle</p>
+                    <p>✅ Correct answers maintain speed</p>
+                    <p>❌ Wrong answers slow you down and reduce time</p>
+                    <p>💚 Green obstacles give bonus points!</p>
+                    <p>⏰ Answer before time runs out!</p>
+                </div>
+                <button id="startButton">Start Game</button>
+            </div>
+            
+            <div id="questionPanel" class="panel">
+                <div class="timer-container">
+                    <svg class="timer-svg" viewBox="0 0 120 120">
+                        <circle class="timer-bg" cx="60" cy="60" r="54"></circle>
+                        <circle class="timer-progress" cx="60" cy="60" r="54" stroke-dasharray="339.292" stroke-dashoffset="0"></circle>
+                    </svg>
+                    <div class="timer-text" id="questionTimerText">10.0</div>
+                </div>
+                <h2 id="questionText"></h2>
+                <div id="optionsContainer"></div>
+            </div>
+            
+            <div id="gameOverPanel" class="panel">
+                <h2>Game Over</h2>
+                <p id="gameOverReason">Time ran out!</p>
+                <p>Your final score: <span id="finalScore">0</span></p>
+                <button id="restartButton">Play Again</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
